@@ -40,8 +40,10 @@
         android:src="@drawable/pointer" />
 
     <TableLayout
-        android:layout_width="900dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_toEndOf="@+id/bus_schedule"
+        android:layout_marginStart="20dp"
         android:layout_alignParentEnd="true"
         android:layout_alignParentBottom="true"
         android:layout_marginEnd="10dp"
@@ -262,84 +264,16 @@
 
         >
 
-        <TableRow
+        <TextView
+            android:id="@+id/bus_header_o"
+            style="@style/EventsStyle"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:gravity="center"
-            android:paddingTop="5dp">
-
-            <TextView
-                android:id="@+id/bus_header_o"
-                style="@style/EventsStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:drawableLeft="@drawable/ic_bus_24"
-                android:drawablePadding="@dimen/icon_margin"
-                android:text="@string/buses" />
-        </TableRow>
-
-        <TableRow
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:paddingTop="5dp">
-
-            <TextView
-                android:id="@+id/bus_next_1_o"
-                style="@style/EventsStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:drawablePadding="@dimen/icon_margin"
-                android:text="za 8 min" />
-
-            <TextView
-                android:id="@+id/bus_next_1_h_o"
-                style="@style/EventsStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="12:45" />
-        </TableRow>
-
-        <TableRow
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:paddingTop="5dp">
-
-            <TextView
-                android:id="@+id/bus_next_2_o"
-                style="@style/EventsStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:drawablePadding="@dimen/icon_margin"
-                android:text="za 20 min" />
-
-            <TextView
-                android:id="@+id/bus_next_2_h_o"
-                style="@style/EventsStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="13:00" />
-        </TableRow>
-
-        <TableRow
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:paddingTop="5dp">
-
-            <TextView
-                android:id="@+id/bus_next_3_o"
-                style="@style/EventsStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:drawablePadding="@dimen/icon_margin"
-                android:text="" />
-
-            <TextView
-                android:id="@+id/bus_next_3_h_o"
-                style="@style/EventsStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="16:45" />
-        </TableRow>
+            android:paddingTop="5dp"
+            android:drawableLeft="@drawable/ic_bus_24"
+            android:drawablePadding="@dimen/icon_margin"
+            android:text="@string/buses" />
     </TableLayout>
 
     <TextClock

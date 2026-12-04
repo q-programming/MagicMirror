@@ -97,7 +97,6 @@ public class DataService extends Service {
     public IBinder onBind(Intent intent) {
         val context = getApplicationContext();
         val pm = PreferenceManager.getDefaultSharedPreferences(context);
-        val busLine = pm.getString(Property.BUS_LINE, "133");
         val toggleInterval = pm.getString(Property.TOGGLE_INTERVAL, "1");
         val weatherKey = pm.getString(Property.WEATHER_KEY, context.getString(R.string.tommorowio_weather_api_key));
         val airKey = pm.getString(Property.AIR_KEY, context.getString(R.string.accu_weather_api_key));
@@ -105,7 +104,7 @@ public class DataService extends Service {
         initEvents(context, calendars);
         initAir(context, airKey);
         initWeather(context, weatherKey);
-        initBus(busLine);
+        initBus(context);
         registerReceiver(receiver, new IntentFilter(EventType.NEED_UPDATE.getCode()));
         registerReceiver(receiver, new IntentFilter(EventType.NEED_FORCE_RELOAD.getCode()));
         toggleTask = scheduledBackgroundExecutor.scheduleWithFixedDelay(() -> {
@@ -121,7 +120,6 @@ public class DataService extends Service {
             val action = EventType.getType(intent.getAction());
             if (action == EventType.NEED_FORCE_RELOAD) {
                 val pm = PreferenceManager.getDefaultSharedPreferences(context);
-                val busLine = pm.getString(Property.BUS_LINE, "133");
                 val toggleInterval = pm.getString(Property.TOGGLE_INTERVAL, "1");
                 val weatherKey = pm.getString(Property.WEATHER_KEY, context.getString(R.string.tommorowio_weather_api_key));
                 val airKey = pm.getString(Property.AIR_KEY, context.getString(R.string.air_api_key));
@@ -129,7 +127,7 @@ public class DataService extends Service {
                 Log.w(TAG, "Request to restart all data was requested");
                 air.updateNow(airKey);
                 events.updateNow(calendars);
-                bus.updateNow(busLine);
+                bus.updateNow();
                 weather.updateNow(weatherKey);
                 if (toggleTask != null) {
                     toggleTask.cancel(true);
@@ -165,9 +163,9 @@ public class DataService extends Service {
         }
     }
 
-    private void initBus(String busLine) {
+    private void initBus(Context context) {
         if (bus == null) {
-            bus = new Bus(busScheduleUpdateListener, busLine);
+            bus = new Bus(context, busScheduleUpdateListener);
             bus.start();
         }
     }

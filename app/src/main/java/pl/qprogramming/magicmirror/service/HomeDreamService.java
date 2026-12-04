@@ -11,14 +11,20 @@ import android.os.Bundle;
 import android.os.IBinder;
 import android.service.dreams.DreamService;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.ImageView;
+import android.widget.TableLayout;
+import android.widget.TableRow;
 import android.widget.TextView;
 
 import java.text.SimpleDateFormat;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.TextStyle;
 import java.util.Collections;
 import java.util.List;
@@ -35,10 +41,6 @@ import pl.qprogramming.magicmirror.data.events.Events;
 import pl.qprogramming.magicmirror.data.weather.Weather;
 import pl.qprogramming.magicmirror.utils.Util;
 
-import static pl.qprogramming.magicmirror.data.bus.Bus.BUS_DEPARTURE_HOUR_IDS;
-import static pl.qprogramming.magicmirror.data.bus.Bus.BUS_DEPARTURE_HOUR_IDS_O;
-import static pl.qprogramming.magicmirror.data.bus.Bus.BUS_DEPARTURE_IDS;
-import static pl.qprogramming.magicmirror.data.bus.Bus.BUS_DEPARTURE_IDS_O;
 import static pl.qprogramming.magicmirror.data.events.EventsId.EVENT_DAY_VIEW_IDS;
 import static pl.qprogramming.magicmirror.data.events.EventsId.EVENT_DAY_VIEW_IDS_O;
 import static pl.qprogramming.magicmirror.data.events.EventsId.EVENT_TIME_VIEW_IDS;
@@ -72,8 +74,11 @@ public class HomeDreamService extends DreamService {
     private TextView windSpeedView;
     private ImageView windDirectionView;
     private TextView busHeader;
+    private TableLayout busTable;
+    private static final String STOP_ROW_TAG = "stop";
+    private static final int FIT_ATTEMPTS = 10;
+    private static final int BUS_BOTTOM_MARGIN_DP = 16;
     private final Events.EventsViewsWrapper[] eventViews = new Events.EventsViewsWrapper[EVENT_DAY_VIEW_IDS.length];
-    private final Bus.BusWrapper[] busViews = new Bus.BusWrapper[BUS_DEPARTURE_IDS.length];
 
 
     private Weather weather;
@@ -222,28 +227,109 @@ public class HomeDreamService extends DreamService {
     }
 
     private void updateBusData(Bus.BusData data) {
-        if (data != null) {
-            for (int i = 0; i < BUS_DEPARTURE_IDS.length; i++) {
-                if (i < data.schedules.size()) {
-                    val busView = busViews[i];
-                    val schedule = data.schedules.get(i);
-                    if (schedule.next > 60) {
-                        busView.getDeparture().setText(" ");
-                    } else {
-                        busView.getDeparture().setText(String.format(PolishLocale, "%d min", schedule.next));
-                    }
-                    busView.getHour().setText(schedule.nextHour);
-                    busView.showAll();
-                } else {
-                    busViews[i].hideAll();
+        if (data == null || busTable == null) {
+            return;
+        }
+        // row 0 is the header, everything below is rebuilt
+        busTable.removeViews(1, busTable.getChildCount() - 1);
+        // the minutes column takes the free width, the line and hour columns only what they need
+        busTable.setColumnStretchable(1, true);
+        busTable.setColumnShrinkable(1, false);
+        busHeader.setVisibility(data.getStops().isEmpty() ? View.GONE : View.VISIBLE);
+        val now = Instant.now();
+        val zone = ZoneId.systemDefault();
+        boolean first = true;
+        for (val stop : data.getStops()) {
+            val nameRow = busTextRow(first ? 5 : 15, stop.getName());
+            nameRow.setTag(STOP_ROW_TAG);
+            busTable.addView(nameRow);
+            first = false;
+            boolean any = false;
+            for (val departure : stop.getDepartures()) {
+                if (departure.getTime().isBefore(now)) {
+                    continue;
                 }
+                any = true;
+                val minutes = Duration.between(now, departure.getTime()).toMinutes();
+                busTable.addView(busRow(5,
+                        departure.getLine(),
+                        minutes > 60 ? "" : String.format(PolishLocale, "%d min", minutes),
+                        Bus.TIME_FORMATTER.format(departure.getTime().atZone(zone))));
             }
-            if (data.schedules.size() == 0) {
-                busHeader.setVisibility(View.GONE);
-            } else {
-                busHeader.setVisibility(View.VISIBLE);
+            if (!any) {
+                busTable.addView(busTextRow(5, "-"));
             }
         }
+        // all departures are added, rows which do not fit on the screen are dropped once the layout is known
+        busTable.setVisibility(View.INVISIBLE);
+        fitBusRows(0);
+    }
+
+    /**
+     * Removes rows from the end of the bus table until it fits between its top and the bottom of the screen.
+     * Waits (a few attempts) for the layout, which is not there yet right after the layout was switched.
+     */
+    private void fitBusRows(int attempt) {
+        val parent = (View) busTable.getParent();
+        if ((parent.getHeight() == 0 || busTable.getTop() == 0) && attempt < FIT_ATTEMPTS) {
+            busTable.postDelayed(() -> fitBusRows(attempt + 1), 100);
+            return;
+        }
+        val density = getResources().getDisplayMetrics().density;
+        val available = parent.getHeight() - busTable.getTop() - Math.round(BUS_BOTTOM_MARGIN_DP * density);
+        val width = busTable.getWidth() > 0 ? busTable.getWidth() : Math.round(300 * density);
+        int total = 0;
+        int keep = busTable.getChildCount();
+        for (int i = 0; i < busTable.getChildCount(); i++) {
+            val row = busTable.getChildAt(i);
+            row.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.AT_MOST),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            total += row.getMeasuredHeight();
+            if (total > available) {
+                keep = i;
+                break;
+            }
+        }
+        busTable.removeViews(Math.max(keep, 1), busTable.getChildCount() - Math.max(keep, 1));
+        // a stop name without any departure below it is pointless
+        while (busTable.getChildCount() > 1 && STOP_ROW_TAG.equals(busTable.getChildAt(busTable.getChildCount() - 1).getTag())) {
+            busTable.removeViewAt(busTable.getChildCount() - 1);
+        }
+        busTable.setVisibility(View.VISIBLE);
+    }
+
+    /**
+     * Full width line of text (stop name), a plain child of the table so it does not take part in column sizing
+     */
+    private TextView busTextRow(int topPaddingDp, String text) {
+        val view = new TextView(this, null, 0, R.style.EventsStyle);
+        view.setText(text);
+        view.setPadding(0, Math.round(topPaddingDp * getResources().getDisplayMetrics().density), 0, 0);
+        return view;
+    }
+
+    /**
+     * One departure row with line, minutes and hour columns
+     */
+    private TableRow busRow(int topPaddingDp, String line, String minutes, String hour) {
+        val row = new TableRow(this);
+        val density = getResources().getDisplayMetrics().density;
+        row.setPadding(0, Math.round(topPaddingDp * density), 0, 0);
+        val texts = new String[]{line, minutes, hour};
+        for (int i = 0; i < texts.length; i++) {
+            val view = new TextView(this, null, 0, R.style.EventsStyle);
+            view.setText(texts[i]);
+            // departure cells must never be cut
+            view.setEllipsize(null);
+            if (i == 1) {
+                view.setGravity(Gravity.END);
+            }
+            if (i > 0) {
+                view.setPadding(Math.round(10 * density), 0, 0, 0);
+            }
+            row.addView(view, new TableRow.LayoutParams(TableRow.LayoutParams.WRAP_CONTENT, TableRow.LayoutParams.WRAP_CONTENT));
+        }
+        return row;
     }
 
     @NonNull
@@ -406,12 +492,7 @@ public class HomeDreamService extends DreamService {
             );
         }
         busHeader = findViewById(R.id.bus_header);
-        for (int i = 0; i < BUS_DEPARTURE_IDS.length; i++) {
-            busViews[i] = new Bus.BusWrapper(
-                    findViewById(BUS_DEPARTURE_IDS[i]),
-                    findViewById(BUS_DEPARTURE_HOUR_IDS[i])
-            );
-        }
+        busTable = findViewById(R.id.bus_schedule);
     }
 
     private void setActivityHomeOdd() {
@@ -439,11 +520,6 @@ public class HomeDreamService extends DreamService {
             );
         }
         busHeader = findViewById(R.id.bus_header_o);
-        for (int i = 0; i < BUS_DEPARTURE_IDS_O.length; i++) {
-            busViews[i] = new Bus.BusWrapper(
-                    findViewById(BUS_DEPARTURE_IDS_O[i]),
-                    findViewById(BUS_DEPARTURE_HOUR_IDS_O[i])
-            );
-        }
+        busTable = findViewById(R.id.bus_schedule);
     }
 }

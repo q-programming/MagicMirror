@@ -11,14 +11,17 @@
             app:title="@string/settings_toggle"
            />
     </PreferenceCategory>
-    <PreferenceCategory app:title="@string/settings_bus">
-        <EditTextPreference
-            android:defaultValue="133"
-            android:key="app.bus.line"
-            android:selectAllOnFocus="true"
-            android:singleLine="true"
-            android:title="@string/settings_bus_line"
-            app:useSimpleSummaryProvider="true" />
+    <PreferenceCategory
+        android:key="bus_category"
+        app:title="@string/settings_bus">
+        <Preference
+            android:key="app.bus.city"
+            android:title="@string/settings_bus_city"
+            android:summary="@string/settings_bus_city_summary" />
+        <Preference
+            android:key="app.bus.stop.add"
+            android:title="@string/settings_bus_stop_add"
+            android:summary="@string/settings_bus_stop_add_summary" />
     </PreferenceCategory>
     <PreferenceCategory app:title="@string/settings_weather">
         <EditTextPreference

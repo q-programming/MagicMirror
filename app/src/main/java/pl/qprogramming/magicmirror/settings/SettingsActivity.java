@@ -77,6 +77,7 @@ public class SettingsActivity extends AppCompatActivity {
                 });
             }
             calendarEventsPicker();
+            new BusSettings(this).init();
             val logs = findPreference("app.logs.view");
             if (logs != null) {
                 logs.setOnPreferenceClickListener(preference -> {
